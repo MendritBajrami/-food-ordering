@@ -75,15 +75,16 @@ npm run db:migrate && npm run db:seed
 ## Default Admin Account
 
 After seeding:
-- **Phone:** `1234567890`
-- **Password:** `admin123`
+- **Phone:** `SEED_ADMIN_PHONE` (defaults to `1234567890`)
+- **Password:** the value of the required `SEED_ADMIN_PASSWORD` environment variable
+  (at least 8 characters). There is no default password.
 
 ---
 
 ## Troubleshooting
 
 **CORS errors?**
-- Update allowed origins in backend `src/index.js`
+- Set the `CORS_ORIGINS` environment variable to the comma-separated list of allowed frontend origins
 
 **WebSocket not connecting?**
 - Ensure Railway allows WebSocket connections

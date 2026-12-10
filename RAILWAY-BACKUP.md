@@ -71,10 +71,10 @@ NEXT_PUBLIC_API_URL=https://food-ordering-production-467d.up.railway.app/api
 # 1. Health
 Invoke-RestMethod https://<new-url>/api/health
 
-# 2. Products (expect 13)
+# 2. Products (expect 33)
 (Invoke-RestMethod https://<new-url>/api/products).products.Count
 
 # 3. Admin login (expect role: admin)
 Invoke-RestMethod -Uri https://<new-url>/api/auth/login -Method Post -ContentType 'application/json' `
-  -Body '{"phone":"1234567890","password":"admin123"}'
+  -Body '{"phone":"<admin-phone>","password":"<admin-password>"}'
 ```
