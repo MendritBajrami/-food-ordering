@@ -25,19 +25,22 @@ deploy from the repo picks them up automatically.
 
 ```
 NODE_ENV=production
-DATABASE_URL=postgresql://neondb_owner:npg_Yet9vBSPG4Zn@ep-damp-tree-a4mcvm8r-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
-JWT_SECRET=food_ordering_secret_key_2024
+DATABASE_URL=<set in Railway dashboard — Neon pooled connection string>
+JWT_SECRET=<set in Railway dashboard — long random value, or leave unset>
+CORS_ORIGINS=https://food-ordering-kappa-mocha.vercel.app
 ```
 
 Notes:
 - `PORT` is injected by Railway automatically (code defaults to 5000 otherwise) — do NOT set it manually.
 - The `DATABASE_URL` points to the existing Neon project — the database is separate from Railway,
   so all tables and seeded data survive the account switch. **No re-migration or re-seed needed.**
+- If `JWT_SECRET` is unset (or still the old leaked value), the API generates a new secret on first
+  use and stores it in the `app_settings` table, so tokens signed with the old secret are rejected.
 
 ## 3. Backend source settings (no changes required)
 
-- CORS is `origin: true` (all origins allowed) in `backend/src/index.js` — the new URL works with the
-  Vercel frontend without code changes.
+- CORS uses an allowlist (`CORS_ORIGINS`, defaults to the deployed Vercel URL and localhost).
+- Auth routes are rate-limited (30 attempts / 15 minutes per IP).
 - Tables auto-create on server boot (`Running database migrations...` at startup).
 - Health endpoint: `GET /api/health` → `{"status":"ok","database":"connected"}`
 
@@ -58,9 +61,9 @@ NEXT_PUBLIC_API_URL=https://food-ordering-production-467d.up.railway.app/api
 ## 5. Database (Neon — unchanged)
 
 - Provider: Neon, region `us-east-1`, pooled endpoint (`-pooler`)
-- Database: `neondb` (tables: `users`, `products`, `orders`, `order_items`)
-- Already migrated + seeded: 13 products, admin user
-- Admin login: phone `1234567890` / password `admin123`
+- Database: `neondb` (tables: `users`, `products`, `orders`, `order_items`, `app_settings`)
+- Already migrated + seeded: 33 products
+- Admin account: created with a private password — never commit credentials to this file
 
 ## 6. Post-deploy verification checklist
 

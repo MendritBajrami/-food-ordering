@@ -120,12 +120,20 @@ async function seedDatabase() {
     console.log('Products seeded: ' + seedProducts.length);
 
     console.log('Creating admin user...');
-    const adminPassword = await bcrypt.hash('admin123', 10);
+    const adminPasswordPlain = (process.env.SEED_ADMIN_PASSWORD || '').trim();
+    if (adminPasswordPlain.length < 8) {
+      throw new Error(
+        'SEED_ADMIN_PASSWORD must be set to a value of at least 8 characters. ' +
+        'Default admin passwords are not allowed.'
+      );
+    }
+    const adminPhone = (process.env.SEED_ADMIN_PHONE || '1234567890').trim();
+    const adminPassword = await bcrypt.hash(adminPasswordPlain, 10);
     await db.query(
       'INSERT INTO users (name, phone, password_hash, address, role) VALUES ($1, $2, $3, $4, $5)',
-      ['Admin', '1234567890', adminPassword, '123 Restaurant Street', 'admin']
+      ['Admin', adminPhone, adminPassword, '123 Restaurant Street', 'admin']
     );
-    console.log('Admin created');
+    console.log(`Admin created (phone: ${adminPhone})`);
 
     console.log('Adding remaining products, desserts and local images...');
     await addProducts();

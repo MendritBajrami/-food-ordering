@@ -78,6 +78,7 @@ export default function MenuPage() {
           src="/images/products/dirty-louisiana.jpg"
           alt="Hero Background"
           fill
+          sizes="100vw"
           className="object-cover scale-110 blur-[2px]"
           priority
         />
@@ -89,7 +90,7 @@ export default function MenuPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: "easeOut" }}
           >
-            <span className="inline-block bg-red-500 text-white text-xs font-black uppercase tracking-[0.3em] px-4 py-2 rounded-full mb-6">
+            <span className="inline-block bg-red-600 text-white text-xs font-black uppercase tracking-[0.3em] px-4 py-2 rounded-full mb-6">
               Our Premium Menu
             </span>
             <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-none">
@@ -115,6 +116,7 @@ export default function MenuPage() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <h2 className="sr-only">Menu items</h2>
         <div className="mb-8">
           <CategoryFilter selected={selectedCategory} onSelect={setSelectedCategory} />
         </div>
@@ -163,7 +165,7 @@ export default function MenuPage() {
             animate={{ opacity: 1 }}
             className="text-center py-24 bg-white rounded-[3rem] border-2 border-dashed border-gray-100 mt-8"
           >
-            <p className="text-gray-400 text-xl font-medium">No results found for your search.</p>
+            <p className="text-gray-600 text-xl font-medium">No results found for your search.</p>
           </motion.div>
         )}
       </div>

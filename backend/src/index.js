@@ -3,32 +3,61 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
+const helmet = require('helmet');
+const { rateLimit } = require('express-rate-limit');
 
 const authRoutes = require('./routes/auth');
 const productRoutes = require('./routes/products');
 const orderRoutes = require('./routes/orders');
 const { setIO } = require('./controllers/orderController');
-const { JWT_SECRET } = require('./middleware/auth');
+const { getJwtSecret } = require('./config/jwtSecret');
 const jwt = require('jsonwebtoken');
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
+
+// Only the deployed frontend (and local development) may call this API.
+// Override with a comma-separated CORS_ORIGINS environment variable if needed.
+const allowedOrigins = (process.env.CORS_ORIGINS || [
+  'https://food-ordering-kappa-mocha.vercel.app',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+].join(','))
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const corsOrigin = (origin, callback) => {
+  if (!origin || allowedOrigins.includes(origin)) {
+    return callback(null, true);
+  }
+  return callback(null, false);
+};
 
 const io = new Server(server, {
   cors: {
-    origin: true, // Allow all origins
+    origin: corsOrigin,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
-    credentials: true,
   },
 });
 
 setIO(io);
 
-app.use(cors({
-  origin: true, // Allow all origins
-  credentials: true,
-}));
-app.use(express.json());
+app.use(helmet());
+app.use(cors({ origin: corsOrigin }));
+app.use(express.json({ limit: '100kb' }));
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many attempts. Please try again in a few minutes.' },
+});
+
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
@@ -41,7 +70,8 @@ app.get('/api/health', async (req, res) => {
     await db.query('SELECT 1');
     res.status(200).json({ status: 'ok', database: 'connected', timestamp: new Date().toISOString() });
   } catch (err) {
-    res.status(200).json({ status: 'ok', database: 'connecting/error', error: err.message, timestamp: new Date().toISOString() });
+    console.error('Health check error:', err.message);
+    res.status(200).json({ status: 'ok', database: 'error', timestamp: new Date().toISOString() });
   }
 });
 
@@ -55,7 +85,8 @@ io.on('connection', (socket) => {
 
   socket.on('join-admin', async (token) => {
     try {
-      const decoded = jwt.verify(token, JWT_SECRET);
+      const secret = await getJwtSecret();
+      const decoded = jwt.verify(token, secret);
       const db = require('./config/database');
       const result = await db.query('SELECT role FROM users WHERE id = $1', [decoded.userId]);
       

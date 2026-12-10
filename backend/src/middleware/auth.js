@@ -1,7 +1,6 @@
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
-
-const JWT_SECRET = process.env.JWT_SECRET || 'food_ordering_secret_key_2024';
+const { getJwtSecret } = require('../config/jwtSecret');
 
 const authMiddleware = async (req, res, next) => {
   try {
@@ -11,7 +10,8 @@ const authMiddleware = async (req, res, next) => {
     }
 
     const token = authHeader.replace('Bearer ', '');
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const secret = await getJwtSecret();
+    const decoded = jwt.verify(token, secret);
 
     const result = await db.query('SELECT id, name, phone, address, role FROM users WHERE id = $1', [decoded.userId]);
     
@@ -37,7 +37,8 @@ const optionalAuth = async (req, res, next) => {
     }
 
     const token = authHeader.replace('Bearer ', '');
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const secret = await getJwtSecret();
+    const decoded = jwt.verify(token, secret);
 
     const result = await db.query('SELECT id, name, phone, address, role FROM users WHERE id = $1', [decoded.userId]);
     
@@ -58,4 +59,4 @@ const adminOnly = (req, res, next) => {
   }
 };
 
-module.exports = { authMiddleware, optionalAuth, adminOnly, JWT_SECRET };
+module.exports = { authMiddleware, optionalAuth, adminOnly };

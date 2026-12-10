@@ -1,7 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
-const { JWT_SECRET } = require('../middleware/auth');
+const { getJwtSecret } = require('../config/jwtSecret');
 
 const register = async (req, res) => {
   try {
@@ -9,6 +9,10 @@ const register = async (req, res) => {
 
     if (!name || !phone || !password) {
       return res.status(400).json({ error: 'Name, phone, and password are required' });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters' });
     }
 
     const existingUser = await db.query('SELECT id FROM users WHERE phone = $1', [phone]);
@@ -23,7 +27,7 @@ const register = async (req, res) => {
     );
 
     const user = result.rows[0];
-    const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ userId: user.id }, await getJwtSecret(), { expiresIn: '7d' });
 
     res.status(201).json({ user, token });
   } catch (error) {
@@ -51,7 +55,7 @@ const login = async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ userId: user.id }, await getJwtSecret(), { expiresIn: '7d' });
 
     delete user.password_hash;
     res.json({ user, token });
@@ -73,6 +77,9 @@ const updateProfile = async (req, res) => {
     if (newPassword) {
       if (!currentPassword) {
         return res.status(400).json({ error: 'Current password is required to set a new password' });
+      }
+      if (newPassword.length < 6) {
+        return res.status(400).json({ error: 'Password must be at least 6 characters' });
       }
       const result = await db.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
       const valid = await bcrypt.compare(currentPassword, result.rows[0].password_hash);
@@ -142,6 +149,9 @@ const adminAddUser = async (req, res) => {
     const { name, phone, password, address, role } = req.body;
     if (!name || !phone || !password) {
       return res.status(400).json({ error: 'Name, phone, and password are required' });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters' });
     }
     const existing = await db.query('SELECT id FROM users WHERE phone = $1', [phone]);
     if (existing.rows.length > 0) return res.status(400).json({ error: 'Phone already exists' });

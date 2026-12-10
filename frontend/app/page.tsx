@@ -3,51 +3,31 @@
 import React from 'react';
 import Link from "next/link";
 import { ArrowRight, ChefHat, Truck, Clock } from "lucide-react";
-import { motion, Variants } from "framer-motion";
+import { motion } from "framer-motion";
 
 export default function Home() {
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: { staggerChildren: 0.2 }
-    }
-  };
-
-  const itemVariants: Variants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" } }
-  };
-
   return (
     <div className="min-h-screen overflow-hidden">
       <section className="relative bg-gradient-to-br from-red-600 via-red-500 to-orange-500 text-white min-h-[90vh] flex items-center">
         <div className="absolute inset-0 opacity-20 bg-[url('/images/dark-matter.png')]" />
         
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 relative z-10 w-full">
-          <motion.div 
-            variants={containerVariants}
-            initial="hidden"
-            animate="visible"
-            className="max-w-3xl"
-          >
-            <motion.h1 
-              variants={itemVariants}
+          <div className="max-w-3xl">
+            <h1 
               className="text-5xl md:text-8xl font-black mb-8 leading-[1.05] tracking-tighter"
             >
               CRAVE IT. <br /> 
               <span className="text-orange-200">GET IT.</span> <br />
               FAST.
-            </motion.h1>
+            </h1>
             
-            <motion.p 
-              variants={itemVariants}
+            <p 
               className="text-xl md:text-2xl text-red-50 font-medium mb-10 max-w-xl leading-relaxed opacity-90"
             >
               The boldest flavors in town, delivered to your doorstep while they're still sizzling.
-            </motion.p>
+            </p>
             
-            <motion.div variants={itemVariants} className="flex flex-wrap gap-4">
+            <div className="flex flex-wrap gap-4">
               <Link
                 href="/menu"
                 className="group relative inline-flex items-center gap-3 bg-white text-red-600 px-8 py-4 rounded-2xl font-bold text-lg hover:shadow-[0_20px_50px_rgba(255,255,255,0.2)] transition-all active:scale-95 overflow-hidden"
@@ -63,8 +43,8 @@ export default function Home() {
               >
                 Join the Club
               </Link>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         </div>
 
         <motion.div 

@@ -101,7 +101,7 @@ export default function Navbar() {
                 </Link>
                 <Link
                   href="/register"
-                  className="hidden sm:block text-sm font-bold bg-red-500 text-white px-5 py-2.5 rounded-xl hover:bg-red-600 hover:shadow-lg hover:shadow-red-500/30 transition-all active:scale-95"
+                  className="hidden sm:block text-sm font-bold bg-red-600 text-white px-5 py-2.5 rounded-xl hover:bg-red-700 hover:shadow-lg hover:shadow-red-500/30 transition-all active:scale-95"
                 >
                   Sign Up
                 </Link>
@@ -110,11 +110,12 @@ export default function Navbar() {
 
             <button
               onClick={() => toggleDrawer(true)}
+              aria-label="Open cart"
               className="relative p-2 text-gray-600 hover:text-red-500 transition-colors"
             >
-              <ShoppingCart className="h-6 w-6" />
+              <ShoppingCart className="h-6 w-6" aria-hidden="true" />
               {totalItems > 0 && (
-                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 bg-red-600 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">
                   {totalItems}
                 </span>
               )}
