@@ -10,7 +10,7 @@ import Input from '@/components/ui/Input';
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, logout, token, updateUser, isLoading: authLoading } = useAuth();
+  const { user, logout, updateUser, isLoading: authLoading } = useAuth();
 
   const [isEditing, setIsEditing] = useState(false);
   const [showPasswordPanel, setShowPasswordPanel] = useState(false);
@@ -69,9 +69,14 @@ export default function ProfilePage() {
     setSuccess('');
     setError('');
     try {
+      const csrfMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|; )fo_csrf=([^;]+)/) : null;
+      const csrf = csrfMatch ? decodeURIComponent(csrfMatch[1]) : '';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (csrf) headers['X-CSRF-Token'] = csrf;
       const res = await fetch(`${API_URL}/auth/profile`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers,
+        credentials: 'include',
         body: JSON.stringify({ name: formData.name, address: formData.address }),
       });
       const data = await res.json();
@@ -97,15 +102,20 @@ export default function ProfilePage() {
       setPasswordError('New passwords do not match');
       return;
     }
-    if (passwordData.newPassword.length < 6) {
-      setPasswordError('New password must be at least 6 characters');
+    if (passwordData.newPassword.length < 8) {
+      setPasswordError('New password must be at least 8 characters');
       return;
     }
     setIsChangingPassword(true);
     try {
+      const csrfMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|; )fo_csrf=([^;]+)/) : null;
+      const csrf = csrfMatch ? decodeURIComponent(csrfMatch[1]) : '';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (csrf) headers['X-CSRF-Token'] = csrf;
       const res = await fetch(`${API_URL}/auth/profile`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers,
+        credentials: 'include',
         body: JSON.stringify({
           name: formData.name,
           address: formData.address,
@@ -296,7 +306,7 @@ export default function ProfilePage() {
 
         {/* Logout */}
         <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}
-          onClick={() => { logout(); router.push('/'); }}
+          onClick={async () => { await logout(); router.push('/'); }}
           className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 border-gray-100 text-gray-400 hover:border-red-200 hover:text-red-500 font-bold transition-all">
           <LogOut className="h-5 w-5" />
           Logout
@@ -340,14 +350,19 @@ export default function ProfilePage() {
                       setIsDeleting(true);
                       setDeleteError('');
                       try {
+                        const csrfMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|; )fo_csrf=([^;]+)/) : null;
+                        const csrf = csrfMatch ? decodeURIComponent(csrfMatch[1]) : '';
+                        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+                        if (csrf) headers['X-CSRF-Token'] = csrf;
                         const res = await fetch(`${API_URL}/auth/profile`, {
                           method: 'DELETE',
-                          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                          headers,
+                          credentials: 'include',
                           body: JSON.stringify({ password: deletePassword }),
                         });
                         const data = await res.json();
                         if (!res.ok) throw new Error(data.error || 'Deletion failed');
-                        logout();
+                        await logout();
                         router.push('/');
                       } catch (err: unknown) {
                         setDeleteError(err instanceof Error ? err.message : 'Deletion failed');

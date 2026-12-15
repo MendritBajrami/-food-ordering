@@ -16,7 +16,7 @@ import UsersPanel from './components/UsersPanel';
 type Tab = 'orders' | 'products' | 'stats' | 'users';
 
 export default function AdminPage() {
-  const { user, token, logout, isLoading: authLoading } = useAuth();
+  const { user, logout, isLoading: authLoading } = useAuth();
   const [tab, setTab] = useState<Tab>('orders');
   const [isConnected, setIsConnected] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -26,17 +26,17 @@ export default function AdminPage() {
   const [actionMessage, setActionMessage] = useState('');
 
   const loadOrders = useCallback(async () => {
-    if (!token) return;
+    if (!user) return;
     try { const data = await api.orders.getAll(); setOrders(data.orders); } catch {}
-  }, [token]);
+  }, [user]);
 
   const loadStats = useCallback(async () => {
-    if (!token) return;
+    if (!user) return;
     try { const data = await api.orders.getStats(); setStats(data.stats); } catch {}
-  }, [token]);
+  }, [user]);
 
   useEffect(() => {
-    if (!token || authLoading) return;
+    if (!user || authLoading) return;
     loadOrders();
     loadStats();
 
@@ -47,11 +47,11 @@ export default function AdminPage() {
       return url;
     })();
 
-    const socket: Socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+    const socket: Socket = io(SOCKET_URL, { transports: ['websocket', 'polling'], withCredentials: true });
 
     socket.on('connect', () => {
       setIsConnected(true);
-      socket.emit('join-admin', token);
+      socket.emit('join-admin');
     });
 
     socket.on('new-order', () => {
@@ -70,7 +70,7 @@ export default function AdminPage() {
 
     socket.on('disconnect', () => setIsConnected(false));
     return () => { socket.disconnect(); };
-  }, [token, authLoading, loadOrders, loadStats]);
+  }, [user, authLoading, loadOrders, loadStats]);
 
   const handleUpdateStatus = async (orderId: number, status: string, reason?: string) => {
     try {
@@ -94,7 +94,7 @@ export default function AdminPage() {
     );
   }
 
-  if (!token || !user) return <AdminLogin />;
+  if (!user) return <AdminLogin />;
 
   // Role check — show a message if not admin
   if (user.role !== 'admin') {

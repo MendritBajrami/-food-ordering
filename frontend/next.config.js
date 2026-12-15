@@ -1,20 +1,4 @@
 /** @type {import('next').NextConfig} */
-const apiOrigin = 'https://food-ordering-production-056320cf.up.railway.app';
-
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  "object-src 'none'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin} wss://food-ordering-production-056320cf.up.railway.app http://localhost:5000 ws://localhost:5000 http://127.0.0.1:5000`,
-  "manifest-src 'self'",
-  "media-src 'self'",
-].join('; ');
 
 const nextConfig = {
   eslint: {
@@ -38,7 +22,6 @@ const nextConfig = {
             key: 'Permissions-Policy',
             value: 'camera=(), microphone=(), geolocation=(), payment=()',
           },
-          { key: 'Content-Security-Policy', value: contentSecurityPolicy },
         ],
       },
       {

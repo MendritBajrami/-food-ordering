@@ -1,7 +1,41 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { getJwtSecret } = require('../config/jwtSecret');
+const {
+  ACCESS_COOKIE,
+  CSRF_COOKIE,
+  accessCookieOptions,
+  csrfCookieOptions,
+  clearCookieOptions,
+} = require('../config/authCookie');
+
+const MIN_PASSWORD_LENGTH = 8;
+
+function validatePassword(password) {
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+  }
+  return null;
+}
+
+async function issueAuth(res, user, tokenVersion = 0) {
+  const token = jwt.sign(
+    { userId: user.id, v: tokenVersion },
+    await getJwtSecret(),
+    { expiresIn: '7d' }
+  );
+  const csrfToken = crypto.randomBytes(32).toString('hex');
+  res.cookie(ACCESS_COOKIE, token, accessCookieOptions());
+  res.cookie(CSRF_COOKIE, csrfToken, csrfCookieOptions());
+  return csrfToken;
+}
+
+function clearAuth(res) {
+  res.clearCookie(ACCESS_COOKIE, clearCookieOptions(true));
+  res.clearCookie(CSRF_COOKIE, clearCookieOptions(false));
+}
 
 const register = async (req, res) => {
   try {
@@ -11,8 +45,9 @@ const register = async (req, res) => {
       return res.status(400).json({ error: 'Name, phone, and password are required' });
     }
 
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      return res.status(400).json({ error: passwordError });
     }
 
     const existingUser = await db.query('SELECT id FROM users WHERE phone = $1', [phone]);
@@ -27,9 +62,9 @@ const register = async (req, res) => {
     );
 
     const user = result.rows[0];
-    const token = jwt.sign({ userId: user.id }, await getJwtSecret(), { expiresIn: '7d' });
+    await issueAuth(res, user, 0);
 
-    res.status(201).json({ user, token });
+    res.status(201).json({ user });
   } catch (error) {
     console.error('Register error:', error);
     res.status(500).json({ error: 'Server error' });
@@ -55,14 +90,19 @@ const login = async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const token = jwt.sign({ userId: user.id }, await getJwtSecret(), { expiresIn: '7d' });
-
+    await issueAuth(res, user, user.token_version || 0);
     delete user.password_hash;
-    res.json({ user, token });
+    delete user.token_version;
+    res.json({ user });
   } catch (error) {
     console.error('Login error:', error);
     res.status(500).json({ error: 'Server error' });
   }
+};
+
+const logout = async (req, res) => {
+  clearAuth(res);
+  res.json({ ok: true });
 };
 
 const getMe = async (req, res) => {
@@ -78,8 +118,9 @@ const updateProfile = async (req, res) => {
       if (!currentPassword) {
         return res.status(400).json({ error: 'Current password is required to set a new password' });
       }
-      if (newPassword.length < 6) {
-        return res.status(400).json({ error: 'Password must be at least 6 characters' });
+      const passwordError = validatePassword(newPassword);
+      if (passwordError) {
+        return res.status(400).json({ error: passwordError });
       }
       const result = await db.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
       const valid = await bcrypt.compare(currentPassword, result.rows[0].password_hash);
@@ -88,16 +129,20 @@ const updateProfile = async (req, res) => {
       }
       const newHash = await bcrypt.hash(newPassword, 10);
       await db.query(
-        'UPDATE users SET name = COALESCE($1, name), address = COALESCE($2, address), password_hash = $3 WHERE id = $4 RETURNING id, name, phone, address, role',
+        'UPDATE users SET name = COALESCE($1, name), address = COALESCE($2, address), password_hash = $3, token_version = token_version + 1 WHERE id = $4',
         [name, address, newHash, userId]
       );
-    } else {
-      await db.query(
-        'UPDATE users SET name = COALESCE($1, name), address = COALESCE($2, address) WHERE id = $3 RETURNING id, name, phone, address, role',
-        [name, address, userId]
-      );
+      const updated = await db.query('SELECT id, name, phone, address, role, token_version FROM users WHERE id = $1', [userId]);
+      // Re-issue auth so this session stays valid after password rotation.
+      await issueAuth(res, updated.rows[0], updated.rows[0].token_version || 0);
+      delete updated.rows[0].token_version;
+      return res.json({ user: updated.rows[0] });
     }
 
+    await db.query(
+      'UPDATE users SET name = COALESCE($1, name), address = COALESCE($2, address) WHERE id = $3',
+      [name, address, userId]
+    );
     const updated = await db.query('SELECT id, name, phone, address, role FROM users WHERE id = $1', [userId]);
     res.json({ user: updated.rows[0] });
   } catch (error) {
@@ -126,7 +171,7 @@ const deleteAccount = async (req, res) => {
     }
 
     await db.query('DELETE FROM users WHERE id = $1', [userId]);
-    
+    clearAuth(res);
     res.json({ message: 'Account deleted successfully' });
   } catch (error) {
     console.error('Delete account error:', error);
@@ -150,8 +195,9 @@ const adminAddUser = async (req, res) => {
     if (!name || !phone || !password) {
       return res.status(400).json({ error: 'Name, phone, and password are required' });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      return res.status(400).json({ error: passwordError });
     }
     const existing = await db.query('SELECT id FROM users WHERE phone = $1', [phone]);
     if (existing.rows.length > 0) return res.status(400).json({ error: 'Phone already exists' });
@@ -184,8 +230,13 @@ const adminUpdateUser = async (req, res) => {
     let params = [role, name, address, phone];
     
     if (password) {
+      const passwordError = validatePassword(password);
+      if (passwordError) {
+        return res.status(400).json({ error: passwordError });
+      }
       const hash = await bcrypt.hash(password, 10);
-      updateQuery += ', password_hash = $' + (params.length + 1);
+      // Bump token_version so existing sessions for this user are invalidated.
+      updateQuery += ', password_hash = $' + (params.length + 1) + ', token_version = token_version + 1';
       params.push(hash);
     }
     
@@ -214,4 +265,4 @@ const adminDeleteUser = async (req, res) => {
   }
 };
 
-module.exports = { register, login, getMe, updateProfile, deleteAccount, getAllUsers, adminAddUser, adminUpdateUser, adminDeleteUser };
+module.exports = { register, login, logout, getMe, updateProfile, deleteAccount, getAllUsers, adminAddUser, adminUpdateUser, adminDeleteUser };

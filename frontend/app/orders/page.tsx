@@ -12,17 +12,17 @@ import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 
 export default function MyOrdersPage() {
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const { addItem, toggleDrawer } = useCart();
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    if (token) {
+    if (user) {
       loadOrders();
     }
-  }, [token]);
+  }, [user]);
 
   const loadOrders = async () => {
     try {

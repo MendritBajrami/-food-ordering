@@ -16,7 +16,8 @@ function ConfirmationContent() {
     try {
       const stored = sessionStorage.getItem('fastfood-last-order');
       if (stored) setOrder(JSON.parse(stored));
-      setIsLoggedIn(Boolean(localStorage.getItem('food-ordering-auth')));
+      // Consider logged-in if the auth cookie exists (non-HttpOnly CSRF cookie is our hint).
+      setIsLoggedIn(typeof document !== 'undefined' && /(?:^|; )fo_csrf=/.test(document.cookie));
     } catch (e) {
       console.error('Could not load last order');
     }

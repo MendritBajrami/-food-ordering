@@ -11,25 +11,44 @@ if (BASE_URL && !BASE_URL.endsWith('/api')) {
 }
 
 const API_BASE_URL = BASE_URL;
+const AUTH_STORAGE_KEY = 'food-ordering-auth';
+const CSRF_COOKIE = 'fo_csrf';
+
+function readCsrfToken(): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie
+    .split('; ')
+    .find((row) => row.startsWith(`${CSRF_COOKIE}=`));
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match.split('=')[1] || '');
+  } catch {
+    return match.split('=')[1] || null;
+  }
+}
+
+function clearLegacyAuthStorage() {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+  } catch {}
+}
 
 async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const stored = typeof window !== 'undefined' ? localStorage.getItem('food-ordering-auth') : null;
-  let token = null;
-  if (stored) {
-    try {
-      token = JSON.parse(stored).token;
-    } catch (e) {}
-  }
+  const method = (options.method || 'GET').toUpperCase();
+  const isStateChanging = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+  const csrf = isStateChanging ? readCsrfToken() : null;
 
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
-    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
     ...options.headers,
   };
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers,
+    credentials: 'include',
   });
 
   const contentType = response.headers.get('content-type');
@@ -39,10 +58,14 @@ async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promi
     data = await response.json();
   } else {
     const text = await response.text();
-    throw new Error(`Server returned non-JSON response (${response.status}). The backend might be down or misconfigured.`);
+    throw new Error(`Server returned non-JSON response (${response.status}). The backend might be down or misconfigured. ${text ? '' : ''}`);
   }
 
   if (!response.ok) {
+    // If the server says unauthorized, drop any stale legacy localStorage auth.
+    if (response.status === 401) {
+      clearLegacyAuthStorage();
+    }
     const errorData = data as { error?: string };
     throw new Error(errorData?.error || `Request failed with status ${response.status}`);
   }
@@ -53,9 +76,11 @@ async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promi
 export const api = {
   auth: {
     register: (data: { name: string; phone: string; password: string; address?: string }) =>
-      apiRequest<{ user: User; token: string }>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+      apiRequest<{ user: User }>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
     login: (data: { phone: string; password: string }) =>
-      apiRequest<{ user: User; token: string }>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+      apiRequest<{ user: User }>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+    logout: () =>
+      apiRequest<{ ok: boolean }>('/auth/logout', { method: 'POST' }),
     getMe: () =>
       apiRequest<{ user: User }>('/auth/me'),
     getHealth: () =>

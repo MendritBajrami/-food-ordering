@@ -287,7 +287,7 @@ export default function UsersPanel() {
                   value={userForm.password} 
                   onChange={e => setUserForm({...userForm, password: e.target.value})} 
                   icon={<KeyRound className="h-5 w-5" />} 
-                  required={!showEditModal} 
+                  required={!showEditModal} minLength={showEditModal ? undefined : 8} 
                 />
                 <Input label="Address" value={userForm.address} onChange={e => setUserForm({...userForm, address: e.target.value})} icon={<MapPin className="h-5 w-5" />} />
                 
